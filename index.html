@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Octonion-Gated Cellular Automaton (OGCA)</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #131822;
+    --border: #232b3a;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --danger: #f43f5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  header span {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    flex: 1;
+    align-items: flex-start;
+  }
+  .canvas-container {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1 1 520px;
+  }
+  canvas {
+    background: #05070a;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    cursor: crosshair;
+    max-width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+  }
+  .hint {
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .controls {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    flex: 1 1 320px;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .btn-row-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  button {
+    background: #1e293b;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #273549; border-color: #475569; }
+  button.primary { background: var(--accent); color: #05070a; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { background: rgba(244, 63, 94, 0.15); border-color: var(--danger); color: #fda4af; }
+  button.danger:hover { background: rgba(244, 63, 94, 0.28); }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  select, input[type="range"] {
+    width: 100%;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.85rem;
+  }
+  input[type="range"] { padding: 0; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    background: #0b0e14;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .stat-box .val { font-size: 1.05rem; font-weight: 700; color: var(--accent); }
+  .stat-box .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .phase-bar {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    background: #0b0e14;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .phase-item { font-size: 0.75rem; }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-bottom: 2px;
+  }
+  .phase-count { font-weight: 600; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>2D Octonion-Gated Cellular Automaton (OGCA)</h1>
+    <span>Fano-Plane Non-Associative Phase Gating &amp; Morphogenetic Repair</span>
+  </div>
+  <span id="stepDisplay">Step: 0</span>
+</header>
+
+<div class="layout">
+  <div class="canvas-container">
+    <canvas id="gridCanvas" width="600" height="600"></canvas>
+    <div class="hint">Click &amp; drag across the grid to carve a wound or inject phase noise</div>
+  </div>
+
+  <div class="controls">
+    <div class="btn-row-3">
+      <button id="playPauseBtn" class="primary">Pause</button>
+      <button id="stepBtn">Step</button>
+      <button id="resetBtn">Reset</button>
+    </div>
+
+    <div class="btn-row">
+      <button id="perturbBtn" class="danger">Perturb Shock</button>
+      <button id="clearBtn">Clear Grid</button>
+    </div>
+
+    <div class="control-group">
+      <label for="presetSelect">Initial Morphology Preset</label>
+      <select id="presetSelect">
+        <option value="cluster" selected>Central Cluster</option>
+        <option value="twin">Twin Clusters</option>
+        <option value="ring">Ring / Organoid</option>
+        <option value="soup">Random Phase Soup</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="boundarySelect">Boundary Condition</label>
+      <select id="boundarySelect">
+        <option value="toroidal" selected>Toroidal (Wrap-Around)</option>
+        <option value="fixed">Fixed Zero Edge</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="toolSelect">Mouse Drag Action</label>
+      <select id="toolSelect">
+        <option value="wound" selected>Carve Wound (Erase Cells)</option>
+        <option value="shock">Inject Phase Shock</option>
+        <option value="seed">Seed Active Cells</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="speedRange">Simulation Speed <span id="speedVal">15 FPS</span></label>
+      <input type="range" id="speedRange" min="1" max="60" value="15">
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="val" id="activeCount">0</div>
+        <div class="lbl">Active Cells</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="nonlinPct">0%</div>
+        <div class="lbl">Nonlinear</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="linPct">0%</div>
+        <div class="lbl">Linear Parity</div>
+      </div>
+    </div>
+
+    <div class="phase-bar" id="phaseBar"></div>
+  </div>
+</div>
+
+<script>
+const GRID_SIZE = 80;
+const canvas = document.getElementById('gridCanvas');
+const ctx = canvas.getContext('2d');
+const CELL_PX = canvas.width / GRID_SIZE;
+
+// Colors for imaginary octonion units e1..e7 (index 0 = empty)
+const PHASE_COLORS = [
+  '#05070a', // 0: inactive
+  '#ef4444', // e1: red
+  '#f97316', // e2: orange
+  '#eab308', // e3: yellow
+  '#22c55e', // e4: green
+  '#06b6d4', // e5: cyan
+  '#6366f1', // e6: indigo
+  '#ec4899'  // e7: magenta
+];
+
+// Fano plane cyclic triples for octonion multiplication e_i * e_j = sign * e_k
+const FANO_TRIPLES = [
+  [1, 2, 3],
+  [1, 4, 5],
+  [1, 7, 6],
+  [2, 4, 6],
+  [2, 5, 7],
+  [3, 4, 7],
+  [3, 6, 5]
+];
+
+const MULT_UNIT = Array.from({ length: 8 }, () => Array(8).fill(0));
+const MULT_SIGN = Array.from({ length: 8 }, () => Array(8).fill(1));
+
+for (let i = 1; i <= 7; i++) {
+  MULT_UNIT[i][i] = i;
+  MULT_SIGN[i][i] = -1;
+}
+for (const [a, b, c] of FANO_TRIPLES) {
+  MULT_UNIT[a][b] = c; MULT_SIGN[a][b] = 1;
+  MULT_UNIT[b][c] = a; MULT_SIGN[b][c] = 1;
+  MULT_UNIT[c][a] = b; MULT_SIGN[c][a] = 1;
+
+  MULT_UNIT[b][a] = c; MULT_SIGN[b][a] = -1;
+  MULT_UNIT[c][b] = a; MULT_SIGN[c][b] = -1;
+  MULT_UNIT[a][c] = b; MULT_SIGN[a][c] = -1;
+}
+
+let grid = new Uint8Array(GRID_SIZE * GRID_SIZE);
+let nextGrid = new Uint8Array(GRID_SIZE * GRID_SIZE);
+let stepCount = 0;
+let running = true;
+let fps = 15;
+let lastFrameTime = 0;
+let isDrawing = false;
+
+let nonlinEvents = 0;
+let linEvents = 0;
+
+function idx(x, y) {
+  return y * GRID_SIZE + x;
+}
+
+function randPhase() {
+  return 1 + Math.floor(Math.random() * 7);
+}
+
+function initPreset(type) {
+  grid.fill(0);
+  stepCount = 0;
+  nonlinEvents = 0;
+  linEvents = 0;
+  const mid = Math.floor(GRID_SIZE / 2);
+
+  if (type === 'cluster') {
+    for (let y = mid - 9; y <= mid + 9; y++) {
+      for (let x = mid - 9; x <= mid + 9; x++) {
+        const d = Math.hypot(x - mid, y - mid);
+        if (d <= 8.5 && Math.random() < 0.72) {
+          grid[idx(x, y)] = randPhase();
+        }
+      }
+    }
+  } else if (type === 'twin') {
+    const centers = [[mid - 14, mid], [mid + 14, mid]];
+    for (const [cx, cy] of centers) {
+      for (let y = cy - 7; y <= cy + 7; y++) {
+        for (let x = cx - 7; x <= cx + 7; x++) {
+          if (Math.hypot(x - cx, y - cy) <= 6.5 && Math.random() < 0.75) {
+            grid[idx(x, y)] = randPhase();
+          }
+        }
+      }
+    }
+  } else if (type === 'ring') {
+    for (let y = mid - 16; y <= mid + 16; y++) {
+      for (let x = mid - 16; x <= mid + 16; x++) {
+        const d = Math.hypot(x - mid, y - mid);
+        if (d >= 9 && d <= 14.5 && Math.random() < 0.78) {
+          grid[idx(x, y)] = randPhase();
+        }
+      }
+    }
+  } else if (type === 'soup') {
+    for (let i = 0; i < grid.length; i++) {
+      if (Math.random() < 0.24) {
+        grid[i] = randPhase();
+      }
+    }
+  }
+  updateUI();
+  render();
+}
+
+function stepSimulation() {
+  const toroidal = document.getElementById('boundarySelect').value === 'toroidal';
+  nextGrid.fill(0);
+
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      const self = grid[idx(x, y)];
+      let activeNeighbors = 0;
+      let accUnit = 0;
+      let accSign = 1;
+      let parityXor = 0;
+
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          let nx = x + dx;
+          let ny = y + dy;
+          if (toroidal) {
+            nx = (nx + GRID_SIZE) % GRID_SIZE;
+            ny = (ny + GRID_SIZE) % GRID_SIZE;
+          } else if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) {
+            continue;
+          }
+          const nPhase = grid[idx(nx, ny)];
+          if (nPhase > 0) {
+            activeNeighbors++;
+            parityXor ^= 1;
+            if (accUnit === 0) {
+              accUnit = nPhase;
+            } else {
+              accSign *= MULT_SIGN[accUnit][nPhase];
+              accUnit = MULT_UNIT[accUnit][nPhase];
+            }
+          }
+        }
+      }
+
+      if (activeNeighbors === 0) {
+        nextGrid[idx(x, y)] = 0;
+        continue;
+      }
+
+      // Octonion sign gates between nonlinear growth/survival vs linear parity wave
+      if (accSign > 0) {
+        nonlinEvents++;
+        if (self > 0) {
+          if (activeNeighbors === 2 || activeNeighbors === 3 || activeNeighbors === 4) {
+            nextGrid[idx(x, y)] = accUnit || self;
+          }
+        } else {
+          if (activeNeighbors === 3) {
+            nextGrid[idx(x, y)] = accUnit || randPhase();
+          }
+        }
+      } else {
+        linEvents++;
+        if (parityXor === 1 && (activeNeighbors === 1 || activeNeighbors === 3)) {
+          nextGrid[idx(x, y)] = accUnit || randPhase();
+        } else if (self > 0 && activeNeighbors === 2) {
+          nextGrid[idx(x, y)] = self;
+        }
+      }
+    }
+  }
+
+  const tmp = grid;
+  grid = nextGrid;
+  nextGrid = tmp;
+  stepCount++;
+  updateUI();
+  render();
+}
+
+function perturbShock() {
+  const cx = Math.floor(GRID_SIZE * (0.25 + Math.random() * 0.5));
+  const cy = Math.floor(GRID_SIZE * (0.25 + Math.random() * 0.5));
+  const radius = 8;
+
+  for (let y = cy - radius; y <= cy + radius; y++) {
+    for (let x = cx - radius; x <= cx + radius; x++) {
+      if (x < 0 || x >= GRID_SIZE || y < 0 || y >= GRID_SIZE) continue;
+      const d = Math.hypot(x - cx, y - cy);
+      if (d <= radius) {
+        if (d < radius * 0.55) {
+          grid[idx(x, y)] = 0; // carve core wound
+        } else if (Math.random() < 0.65) {
+          grid[idx(x, y)] = randPhase(); // phase shock rim
+        }
+      }
+    }
+  }
+  updateUI();
+  render();
+}
+
+function applyBrush(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = GRID_SIZE / rect.width;
+  const scaleY = GRID_SIZE / rect.height;
+  const gx = Math.floor((clientX - rect.left) * scaleX);
+  const gy = Math.floor((clientY - rect.top) * scaleY);
+  const tool = document.getElementById('toolSelect').value;
+  const r = 3;
+
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy > r * r) continue;
+      const nx = gx + dx;
+      const ny = gy + dy;
+      if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) continue;
+      if (tool === 'wound') {
+        grid[idx(nx, ny)] = 0;
+      } else if (tool === 'shock') {
+        if (grid[idx(nx, ny)] > 0 || Math.random() < 0.5) {
+          grid[idx(nx, ny)] = randPhase();
+        }
+      } else if (tool === 'seed') {
+        if (Math.random() < 0.75) {
+          grid[idx(nx, ny)] = randPhase();
+        }
+      }
+    }
+  }
+  updateUI();
+  render();
+}
+
+function render() {
+  ctx.fillStyle = '#05070a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  for (let y = 0; y < GRID_SIZE; y++) {
+    for (let x = 0; x < GRID_SIZE; x++) {
+      const p = grid[idx(x, y)];
+      if (p > 0) {
+        ctx.fillStyle = PHASE_COLORS[p];
+        ctx.fillRect(x * CELL_PX, y * CELL_PX, CELL_PX - 0.5, CELL_PX - 0.5);
+      }
+    }
+  }
+}
+
+function updateUI() {
+  document.getElementById('stepDisplay').textContent = `Step: ${stepCount}`;
+  const counts = Array(8).fill(0);
+  let active = 0;
+  for (let i = 0; i < grid.length; i++) {
+    const p = grid[i];
+    if (p > 0) {
+      counts[p]++;
+      active++;
+    }
+  }
+  document.getElementById('activeCount').textContent = active;
+  const totalEvents = nonlinEvents + linEvents;
+  if (totalEvents > 0) {
+    const nl = Math.round((nonlinEvents / totalEvents) * 100);
+    document.getElementById('nonlinPct').textContent = `${nl}%`;
+    document.getElementById('linPct').textContent = `${100 - nl}%`;
+  } else {
+    document.getElementById('nonlinPct').textContent = '0%';
+    document.getElementById('linPct').textContent = '0%';
+  }
+
+  const bar = document.getElementById('phaseBar');
+  bar.innerHTML = '';
+  for (let i = 1; i <= 7; i++) {
+    const div = document.createElement('div');
+    div.className = 'phase-item';
+    div.innerHTML = `<span class="dot" style="background:${PHASE_COLORS[i]}"></span><div>e${i}</div><div class="phase-count">${counts[i]}</div>`;
+    bar.appendChild(div);
+  }
+}
+
+function loop(timestamp) {
+  if (running && timestamp - lastFrameTime >= 1000 / fps) {
+    stepSimulation();
+    lastFrameTime = timestamp;
+  }
+  requestAnimationFrame(loop);
+}
+
+// Event Listeners
+document.getElementById('playPauseBtn').addEventListener('click', (e) => {
+  running = !running;
+  e.target.textContent = running ? 'Pause' : 'Play';
+});
+document.getElementById('stepBtn').addEventListener('click', () => {
+  running = false;
+  document.getElementById('playPauseBtn').textContent = 'Play';
+  stepSimulation();
+});
+document.getElementById('resetBtn').addEventListener('click', () => {
+  initPreset(document.getElementById('presetSelect').value);
+});
+document.getElementById('perturbBtn').addEventListener('click', perturbShock);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  grid.fill(0);
+  stepCount = 0;
+  nonlinEvents = 0;
+  linEvents = 0;
+  updateUI();
+  render();
+});
+document.getElementById('presetSelect').addEventListener('change', (e) => {
+  initPreset(e.target.value);
+});
+document.getElementById('speedRange').addEventListener('input', (e) => {
+  fps = Number(e.target.value);
+  document.getElementById('speedVal').textContent = `${fps} FPS`;
+});
+
+canvas.addEventListener('mousedown', (e) => { isDrawing = true; applyBrush(e.clientX, e.clientY); });
+canvas.addEventListener('mousemove', (e) => { if (isDrawing) applyBrush(e.clientX, e.clientY); });
+window.addEventListener('mouseup', () => { isDrawing = false; });
+
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  isDrawing = true;
+  const t = e.touches[0];
+  applyBrush(t.clientX, t.clientY);
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (isDrawing) {
+    const t = e.touches[0];
+    applyBrush(t.clientX, t.clientY);
+  }
+}, { passive: false });
+window.addEventListener('touchend', () => { isDrawing = false; });
+
+initPreset('cluster');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
